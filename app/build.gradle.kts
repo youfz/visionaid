@@ -40,8 +40,8 @@ android {
         applicationId = "com.you.visionaid"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1002
-        versionName = "1.0.2"
+        versionCode = 1003
+        versionName = "1.0.3"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -143,10 +143,10 @@ tasks.matching { it.name == "validateSigningRelease" }.configureEach {
 }
 
 dependencies {
-    // EyeAlgo R13 客户测试版：Core 0.4.11 与 Enhance 0.4.7 必须配套使用。
-    implementation(files("libs/eye-algo-core-0.4.11-release.aar"))
-    implementation(files("libs/eye-algo-enhance-0.4.7-release.aar"))
-    implementation(files("libs/eye-algo-ocr-0.4.9-release.aar"))
+    // 使用仓库提供的 Core 0.4.12 与 Enhance 0.4.11，支持全部 15 种显示模式。
+    implementation(files("libs/eye-algo-core--0.4.12-release.aar"))
+    implementation(files("libs/eye-algo-enhance-0.4.11-release.aar"))
+    implementation(project(":tesseract4android"))
 
     // AndroidX 生命周期、Activity 与列表 UI。
     implementation(libs.androidx.core.ktx)
@@ -161,7 +161,6 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.exifinterface)
     implementation(libs.material)
-
     // 网络请求与 JSON 反序列化。
  /*   implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
@@ -170,8 +169,8 @@ dependencies {
 
     // 本地 JVM 测试、协程调度测试和可控 HTTP 测试服务。
     testImplementation(libs.junit)
-/*    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.okhttp.mockwebserver)*/
+    testImplementation(libs.kotlinx.coroutines.test)
+/*    testImplementation(libs.okhttp.mockwebserver)*/
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }

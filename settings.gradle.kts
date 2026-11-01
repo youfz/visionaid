@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "VisionAid"
 include(":app")
- 
+include(":tesseract4android")
+project(":tesseract4android").projectDir = file("third_party/tesseract4android")

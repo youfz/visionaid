@@ -202,9 +202,6 @@ class CameraFragment : Fragment() {
     private fun configureEnhancePreview() {
         binding.cameraPreview.setCompareEnabled(false)
         binding.cameraPreview.setFrameTransformProvider { _, _, _ -> enhancedFrameTransform }
-        binding.cameraPreview.setProcessOptionsProvider {
-            enhancedOptions(viewModel.uiState.value.mode)
-        }
         binding.cameraPreview.setErrorListener { _, message ->
             Log.e(TAG, "EyeAlgo GPU error: ${message.orEmpty()}")
             binding.cameraPreview.post {
@@ -345,7 +342,6 @@ class CameraFragment : Fragment() {
             binding.cameraPreview.requestRender()
         }
         if (modeChanged) {
-            restartPreview()
             photoViewModel.render(mode)
         }
     }
@@ -473,12 +469,6 @@ class CameraFragment : Fragment() {
     private fun enhancedOptions(mode: ImageEnhanceMode) = EyeAlgoOptionsMapper.processOptions(
         mode.takeUnless(ImageEnhanceMode::usesRawCameraStream) ?: ImageEnhanceMode.ORIGINAL,
     )
-
-    private fun restartPreview() {
-        cameraActive = false
-        cameraController.stop()
-        startPreviewIfReady()
-    }
 
     private fun startPreviewIfReady() {
         if (!isResumed || cameraActive || _binding == null) return

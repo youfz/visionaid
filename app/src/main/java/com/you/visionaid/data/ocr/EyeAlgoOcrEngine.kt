@@ -1,3 +1,4 @@
+/*
 package com.you.visionaid.data.ocr
 
 import android.content.Context
@@ -19,7 +20,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Process-wide EyeAlgo OCR 0.4.9 adapter. Model installation and inference stay off the UI thread. */
+*/
+/** Process-wide EyeAlgo OCR 0.4.9 adapter. Model installation and inference stay off the UI thread. *//*
+
 class EyeAlgoOcrEngine(
     context: Context,
     private val inferenceDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -102,3 +105,4 @@ class EyeAlgoOcrEngine(
 }
 
 class EyeAlgoOcrException(message: String) : IllegalStateException(message)
+*/
