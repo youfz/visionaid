@@ -17,8 +17,7 @@ import androidx.navigation.fragment.findNavController
 import com.you.visionaid.R
 import com.you.visionaid.VisionAidApplication
 import com.you.visionaid.databinding.FragmentOcrResultBinding
-import com.you.visionaid.util.TextToSpeechManager
-import com.you.visionaid.util.setReadingTextSizeSp
+import com.you.visionaid.ui.reader.ReadingPlaybackControls
 import com.you.visionaid.viewmodel.ReadingViewModel
 import kotlinx.coroutines.launch
 
@@ -26,7 +25,7 @@ import kotlinx.coroutines.launch
 class OcrResultFragment : Fragment() {
     private var _binding: FragmentOcrResultBinding? = null
     private val binding get() = requireNotNull(_binding)
-    private lateinit var speech: TextToSpeechManager
+    private var playback: ReadingPlaybackControls? = null
     private var lastAutoSpokenVersion = -1L
     private val viewModel: ReadingViewModel by activityViewModels {
         val app = requireActivity().application as VisionAidApplication
@@ -43,20 +42,12 @@ class OcrResultFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        speech = TextToSpeechManager(requireContext())
+        playback = ReadingPlaybackControls(binding.resultText, binding.readAllButton, R.string.read_all, state)
         lastAutoSpokenVersion = state?.getLong(KEY_AUTO_SPOKEN_VERSION, -1L) ?: -1L
         binding.backButton.setOnClickListener { findNavController().navigateUp() }
         binding.recognizeAgainButton.setOnClickListener { findNavController().navigateUp() }
         binding.decreaseButton.setOnClickListener { viewModel.decreaseReadingFont() }
         binding.increaseButton.setOnClickListener { viewModel.increaseReadingFont() }
-        binding.readAllButton.setOnClickListener {
-            val readingState = viewModel.uiState.value
-            speech.speak(
-                readingState.text,
-                readingState.recognitionLanguage,
-                readingState.speechSpeed,
-            )
-        }
         binding.copyButton.setOnClickListener {
             val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.recognition_result), viewModel.uiState.value.text))
@@ -65,8 +56,7 @@ class OcrResultFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect {
-                    binding.resultText.text = it.text
-                    binding.resultText.setReadingTextSizeSp(it.readingFontSizeSp)
+                    playback?.render(it)
                     binding.fontSizeValue.text = it.readingFontSizeSp.toString()
                     if (
                         it.autoSpeak &&
@@ -74,7 +64,7 @@ class OcrResultFragment : Fragment() {
                         it.recognitionVersion != lastAutoSpokenVersion
                     ) {
                         lastAutoSpokenVersion = it.recognitionVersion
-                        speech.speak(it.text, it.recognitionLanguage, it.speechSpeed)
+                        playback?.start()
                     }
                 }
             }
@@ -83,11 +73,18 @@ class OcrResultFragment : Fragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putLong(KEY_AUTO_SPOKEN_VERSION, lastAutoSpokenVersion)
+        playback?.save(outState)
         super.onSaveInstanceState(outState)
     }
 
+    override fun onStop() {
+        playback?.pause()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
-        if (::speech.isInitialized) speech.shutdown()
+        playback?.close()
+        playback = null
         _binding = null
         super.onDestroyView()
     }

@@ -14,10 +14,7 @@ import androidx.navigation.fragment.findNavController
 import com.you.visionaid.R
 import com.you.visionaid.VisionAidApplication
 import com.you.visionaid.databinding.FragmentEnhancedReaderBinding
-import com.you.visionaid.domain.ImageEnhanceMode
 import com.you.visionaid.ui.camera.VisualModeBottomSheet
-import com.you.visionaid.util.TextToSpeechManager
-import com.you.visionaid.util.setReadingTextSizeSp
 import com.you.visionaid.viewmodel.ReadingUiState
 import com.you.visionaid.viewmodel.ReadingViewModel
 import kotlinx.coroutines.launch
@@ -26,8 +23,7 @@ import kotlinx.coroutines.launch
 class EnhancedReaderFragment : Fragment() {
     private var _binding: FragmentEnhancedReaderBinding? = null
     private val binding get() = requireNotNull(_binding)
-    private lateinit var speech: TextToSpeechManager
-    private var isSpeaking = false
+    private var playback: ReadingPlaybackControls? = null
     private val viewModel: ReadingViewModel by activityViewModels {
         val app = requireActivity().application as VisionAidApplication
         ReadingViewModel.Factory(
@@ -43,27 +39,11 @@ class EnhancedReaderFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        speech = TextToSpeechManager(requireContext())
+        playback = ReadingPlaybackControls(binding.readingText, binding.readerSpeakButton, R.string.speak, state)
         binding.backButton.setOnClickListener { findNavController().navigateUp() }
         binding.changeModeButton.setOnClickListener { VisualModeBottomSheet().show(childFragmentManager, "mode") }
         binding.decreaseButton.setOnClickListener { viewModel.decreaseReadingFont() }
         binding.increaseButton.setOnClickListener { viewModel.increaseReadingFont() }
-        binding.readerSpeakButton.setOnClickListener {
-            if (isSpeaking) {
-                speech.pause()
-                binding.readerSpeakButton.setText(R.string.continue_reading)
-            } else {
-                // Android TTS 没有原生续读位置接口，基础版本从当前文本开头继续。
-                val readingState = viewModel.uiState.value
-                speech.speak(
-                    readingState.text,
-                    readingState.recognitionLanguage,
-                    readingState.speechSpeed,
-                )
-                binding.readerSpeakButton.setText(R.string.pause)
-            }
-            isSpeaking = !isSpeaking
-        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect(::render)
@@ -72,8 +52,7 @@ class EnhancedReaderFragment : Fragment() {
     }
 
     private fun render(state: ReadingUiState) {
-        binding.readingText.text = state.text
-        binding.readingText.setReadingTextSizeSp(state.readingFontSizeSp)
+        playback?.render(state)
         val background = state.mode.backgroundColor
         val foreground = state.mode.foregroundColor
         binding.readerRoot.setBackgroundColor(background)
@@ -84,8 +63,19 @@ class EnhancedReaderFragment : Fragment() {
         binding.changeModeButton.strokeColor = ColorStateList.valueOf(foreground)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        playback?.save(outState)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onStop() {
+        playback?.pause()
+        super.onStop()
+    }
+
     override fun onDestroyView() {
-        if (::speech.isInitialized) speech.shutdown()
+        playback?.close()
+        playback = null
         _binding = null
         super.onDestroyView()
     }

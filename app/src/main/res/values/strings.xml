@@ -114,4 +114,8 @@
     <string name="resume_preview">Continue</string>
     <string name="capture_hold_steady">Hold the phone steady</string>
     <string name="capture_hold_steady_low_light">Low light. Hold the phone steady.</string>
+    <string name="line_spacing">Line spacing</string>
+    <string name="line_spacing_compact">Compact</string>
+    <string name="line_spacing_wide">Wide</string>
+    <string name="speech_unavailable">Unable to read aloud. Check your device’s text-to-speech settings.</string>
 </resources>

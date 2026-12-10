@@ -6,6 +6,7 @@ import com.you.visionaid.domain.OcrEngine
 import com.you.visionaid.domain.AppFontSize
 import com.you.visionaid.domain.FontPreferences
 import com.you.visionaid.domain.RecognitionLanguage
+import com.you.visionaid.domain.ReadingLineSpacing
 import com.you.visionaid.domain.RgbaImage
 import com.you.visionaid.domain.SpeechSpeed
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +21,22 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReadingViewModelTest {
+    @Test
+    fun `reader preferences are restored when a new view model is created`() {
+        val preferences = FakeFontPreferences()
+        val viewModel = ReadingViewModel(FakeEngine(""), preferences)
+        viewModel.setReadingLineSpacing(ReadingLineSpacing.WIDE)
+        viewModel.setSpeechSpeed(SpeechSpeed.SLOW)
+        viewModel.setAutoSpeak(true)
+        viewModel.setMode(ImageEnhanceMode.BLUE_WHITE)
+
+        val restored = ReadingViewModel(FakeEngine(""), preferences).uiState.value
+        assertEquals(ReadingLineSpacing.WIDE, restored.readingLineSpacing)
+        assertEquals(SpeechSpeed.SLOW, restored.speechSpeed)
+        assertTrue(restored.autoSpeak)
+        assertEquals(ImageEnhanceMode.BLUE_WHITE, restored.mode)
+    }
+
     @get:Rule
     val dispatcherRule = MainDispatcherRule()
 
@@ -168,9 +185,17 @@ class ReadingViewModelTest {
     ) : FontPreferences {
         private var storedAppFontSize = initialAppFontSize
         private var storedReadingFontSizeSp = initialReadingFontSizeSp
+        private var storedReadingLineSpacing = ReadingLineSpacing.STANDARD
+        private var storedSpeechSpeed = SpeechSpeed.NORMAL
+        private var storedAutoSpeak = false
+        private var storedVisualMode = ImageEnhanceMode.ORIGINAL
 
         override val appFontSize: AppFontSize get() = storedAppFontSize
         override val readingFontSizeSp: Int get() = storedReadingFontSizeSp
+        override val readingLineSpacing: ReadingLineSpacing get() = storedReadingLineSpacing
+        override val speechSpeed: SpeechSpeed get() = storedSpeechSpeed
+        override val autoSpeak: Boolean get() = storedAutoSpeak
+        override val visualMode: ImageEnhanceMode get() = storedVisualMode
 
         override fun setAppFontSize(fontSize: AppFontSize) {
             storedAppFontSize = fontSize
@@ -178,6 +203,22 @@ class ReadingViewModelTest {
 
         override fun setReadingFontSizeSp(fontSizeSp: Int) {
             storedReadingFontSizeSp = fontSizeSp
+        }
+
+        override fun setReadingLineSpacing(spacing: ReadingLineSpacing) {
+            storedReadingLineSpacing = spacing
+        }
+
+        override fun setSpeechSpeed(speed: SpeechSpeed) {
+            storedSpeechSpeed = speed
+        }
+
+        override fun setAutoSpeak(enabled: Boolean) {
+            storedAutoSpeak = enabled
+        }
+
+        override fun setVisualMode(mode: ImageEnhanceMode) {
+            storedVisualMode = mode
         }
     }
 

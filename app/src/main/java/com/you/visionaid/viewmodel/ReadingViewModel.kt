@@ -15,6 +15,7 @@ import com.you.visionaid.domain.MIN_READING_FONT_SIZE_SP
 import com.you.visionaid.domain.OcrEngine
 import com.you.visionaid.domain.READING_FONT_SIZE_STEP_SP
 import com.you.visionaid.domain.RecognitionLanguage
+import com.you.visionaid.domain.ReadingLineSpacing
 import com.you.visionaid.domain.RgbaImage
 import com.you.visionaid.domain.SpeechSpeed
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,7 @@ data class ReadingUiState(
     val text: String = "春晓\n[唐] 孟浩然\n\n春眠不觉晓，\n处处闻啼鸟。\n夜来风雨声，\n花落知多少。",
     val appFontSize: AppFontSize = AppFontSize.STANDARD,
     val readingFontSizeSp: Int = DEFAULT_READING_FONT_SIZE_SP,
+    val readingLineSpacing: ReadingLineSpacing = ReadingLineSpacing.STANDARD,
     val mode: ImageEnhanceMode = ImageEnhanceMode.ORIGINAL,
     val recognitionLanguage: RecognitionLanguage = RecognitionLanguage.SIMPLIFIED_CHINESE,
     val speechSpeed: SpeechSpeed = SpeechSpeed.NORMAL,
@@ -54,13 +56,25 @@ class ReadingViewModel(
         ReadingUiState(
             appFontSize = fontPreferences.appFontSize,
             readingFontSizeSp = fontPreferences.readingFontSizeSp,
+            readingLineSpacing = fontPreferences.readingLineSpacing,
+            speechSpeed = fontPreferences.speechSpeed,
+            autoSpeak = fontPreferences.autoSpeak,
+            mode = fontPreferences.visualMode,
             recognitionLanguage = initialLanguage,
             text = initialText,
         ),
     )
     val uiState: StateFlow<ReadingUiState> = _uiState.asStateFlow()
 
-    fun setMode(mode: ImageEnhanceMode) = _uiState.update { it.copy(mode = mode) }
+    fun setMode(mode: ImageEnhanceMode) {
+        fontPreferences.setVisualMode(mode)
+        _uiState.update { it.copy(mode = mode) }
+    }
+
+    fun setReadingLineSpacing(spacing: ReadingLineSpacing) {
+        fontPreferences.setReadingLineSpacing(spacing)
+        _uiState.update { it.copy(readingLineSpacing = spacing) }
+    }
 
     fun decreaseReadingFont() = _uiState.update {
         val updated = (it.readingFontSizeSp - READING_FONT_SIZE_STEP_SP)
@@ -84,9 +98,15 @@ class ReadingViewModel(
     fun setRecognitionLanguage(language: RecognitionLanguage) =
         _uiState.update { it.copy(recognitionLanguage = language) }
 
-    fun setSpeechSpeed(speed: SpeechSpeed) = _uiState.update { it.copy(speechSpeed = speed) }
+    fun setSpeechSpeed(speed: SpeechSpeed) {
+        fontPreferences.setSpeechSpeed(speed)
+        _uiState.update { it.copy(speechSpeed = speed) }
+    }
 
-    fun setAutoSpeak(enabled: Boolean) = _uiState.update { it.copy(autoSpeak = enabled) }
+    fun setAutoSpeak(enabled: Boolean) {
+        fontPreferences.setAutoSpeak(enabled)
+        _uiState.update { it.copy(autoSpeak = enabled) }
+    }
 
     fun setSaveHistory(enabled: Boolean) = _uiState.update { it.copy(saveHistory = enabled) }
 

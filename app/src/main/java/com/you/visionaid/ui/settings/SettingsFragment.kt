@@ -21,6 +21,7 @@ import com.you.visionaid.VisionAidApplication
 import com.you.visionaid.databinding.FragmentSettingsBinding
 import com.you.visionaid.domain.AppFontSize
 import com.you.visionaid.domain.RecognitionLanguage
+import com.you.visionaid.domain.ReadingLineSpacing
 import com.you.visionaid.domain.SpeechSpeed
 import com.you.visionaid.ui.camera.VisualModeBottomSheet
 import com.you.visionaid.ui.camera.titleResource
@@ -53,6 +54,7 @@ class SettingsFragment : Fragment() {
         binding.fontRow.setOnClickListener { showFontSizeDialog() }
         binding.languageRow.setOnClickListener { showLanguageDialog() }
         binding.speechSpeedRow.setOnClickListener { showSpeechSpeedDialog() }
+        binding.lineSpacingRow.setOnClickListener { showLineSpacingDialog() }
         binding.cameraPermissionRow.setOnClickListener { requireContext().openAppSettings() }
         binding.privacyPolicyRow.setOnClickListener { openPrivacyPolicy() }
         binding.autoReadSwitch.setOnCheckedChangeListener { _, checked -> viewModel.setAutoSpeak(checked) }
@@ -78,6 +80,7 @@ class SettingsFragment : Fragment() {
         binding.modeValue.setText(state.mode.titleResource())
         binding.languageValue.setText(state.recognitionLanguage.labelResource())
         binding.speechSpeedValue.setText(state.speechSpeed.labelResource())
+        binding.lineSpacingValue.setText(state.readingLineSpacing.labelResource())
         if (binding.autoReadSwitch.isChecked != state.autoSpeak) {
             binding.autoReadSwitch.isChecked = state.autoSpeak
         }
@@ -122,6 +125,21 @@ class SettingsFragment : Fragment() {
             labels = options.map { getString(it.labelResource()) }.toTypedArray(),
             selected = viewModel.uiState.value.speechSpeed.ordinal,
         ) { viewModel.setSpeechSpeed(options[it]) }
+    }
+
+    private fun showLineSpacingDialog() {
+        val options = ReadingLineSpacing.entries
+        showSingleChoice(
+            title = R.string.line_spacing,
+            labels = options.map { getString(it.labelResource()) }.toTypedArray(),
+            selected = viewModel.uiState.value.readingLineSpacing.ordinal,
+        ) { viewModel.setReadingLineSpacing(options[it]) }
+    }
+
+    private fun ReadingLineSpacing.labelResource(): Int = when (this) {
+        ReadingLineSpacing.COMPACT -> R.string.line_spacing_compact
+        ReadingLineSpacing.STANDARD -> R.string.standard
+        ReadingLineSpacing.WIDE -> R.string.line_spacing_wide
     }
 
     private fun openPrivacyPolicy() {

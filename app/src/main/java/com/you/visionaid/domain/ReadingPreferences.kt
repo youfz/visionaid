@@ -7,12 +7,26 @@ enum class AppFontSize(val scaleFactor: Float) {
     LARGE(1.30f),
 }
 
+enum class ReadingLineSpacing(val multiplier: Float) {
+    COMPACT(1.1f),
+    STANDARD(1.3f),
+    WIDE(1.6f),
+}
+
 interface FontPreferences {
     val appFontSize: AppFontSize
     val readingFontSizeSp: Int
+    val readingLineSpacing: ReadingLineSpacing
+    val speechSpeed: SpeechSpeed
+    val autoSpeak: Boolean
+    val visualMode: ImageEnhanceMode
 
     fun setAppFontSize(fontSize: AppFontSize)
     fun setReadingFontSizeSp(fontSizeSp: Int)
+    fun setReadingLineSpacing(spacing: ReadingLineSpacing)
+    fun setSpeechSpeed(speed: SpeechSpeed)
+    fun setAutoSpeak(enabled: Boolean)
+    fun setVisualMode(mode: ImageEnhanceMode)
 }
 
 const val DEFAULT_READING_FONT_SIZE_SP = 48

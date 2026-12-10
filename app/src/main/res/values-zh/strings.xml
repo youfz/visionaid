@@ -111,4 +111,8 @@
     <string name="resume_preview">继续</string>
     <string name="capture_hold_steady">请稳住手机</string>
     <string name="capture_hold_steady_low_light">光线较暗，请稳住手机</string>
+    <string name="line_spacing">行距</string>
+    <string name="line_spacing_compact">紧凑</string>
+    <string name="line_spacing_wide">宽松</string>
+    <string name="speech_unavailable">无法朗读，请检查手机的文字转语音设置。</string>
 </resources>
