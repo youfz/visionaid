@@ -17,4 +17,5 @@
     <color name="reference_border">#AFC0CD</color>
     <color name="photo_action_scrim">#B817384C</color>
     <color name="photo_action_accent">#662C91B4</color>
+    <color name="camera_guide_background">#0D2834</color>
 </resources>

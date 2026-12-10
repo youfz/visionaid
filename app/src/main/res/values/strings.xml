@@ -78,8 +78,11 @@
     <string name="raw_camera_preview">Original camera preview</string>
     <string name="camera_opening">Starting camera…</string>
     <string name="camera_running">Align Text</string>
-    <string name="camera_permission_denied">Camera permission is required for the live preview.</string>
-    <string name="open_app_settings">Open settings</string>
+    <string name="camera_guide_title">See the text in front of you</string>
+    <string name="camera_guide_body">Turn on the camera to magnify and enhance text in real time. You can also choose a photo to recognize text and read it aloud.</string>
+    <string name="enable_camera">Enable camera</string>
+    <string name="pick_gallery">Choose from gallery</string>
+    <string name="open_app_settings">Open system settings</string>
     <string name="camera_disconnected">Camera disconnected</string>
     <string name="camera_failed">Couldn\'t start the camera or image enhancement.</string>
     <string name="retry_camera">Retry camera</string>

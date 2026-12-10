@@ -92,10 +92,10 @@ class CameraFragment : Fragment() {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         cameraPermissionRequestInFlight = false
+        if (_binding == null) return@registerForActivityResult
+        renderSourceVisibility()
         if (granted) {
             startPreviewIfReady()
-        } else {
-            renderCameraPermissionFailure()
         }
     }
     private val photoPicker = registerForActivityResult(
@@ -167,20 +167,16 @@ class CameraFragment : Fragment() {
         binding.previewModeButton.setOnClickListener { showVisualModePicker() }
         binding.captureButton.setOnClickListener { capturePhoto() }
         binding.retakeButton.setOnClickListener { photoViewModel.clearPhoto() }
-        binding.galleryButton.setOnClickListener {
-            photoPicker.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-            )
-        }
+        binding.galleryButton.setOnClickListener { pickGalleryImage() }
+        binding.pickGalleryButton.setOnClickListener { pickGalleryImage() }
+        binding.enableCameraButton.setOnClickListener { handleCameraPermissionClick() }
+        binding.openAppSettingsButton.setOnClickListener { requireContext().openAppSettings() }
         binding.recognizeTextButton.setOnClickListener { recognize() }
         binding.cameraRetryButton.setOnClickListener {
             cameraActive = false
-            if (hasCameraPermission()) {
-                startPreviewIfReady()
-            } else {
-                handleCameraPermissionClick()
-            }
+            startPreviewIfReady()
         }
+        renderSourceVisibility()
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -335,8 +331,7 @@ class CameraFragment : Fragment() {
         renderedMode = mode
         binding.enhanceModeLabel.setText(mode.titleResource())
         binding.enhanceButton.contentDescription = getString(mode.titleResource())
-//        binding.rawCameraPreview.isVisible = mode.usesRawCameraStream
-        binding.cameraPreview.isVisible = !mode.usesRawCameraStream
+        renderSourceVisibility()
         if (!mode.usesRawCameraStream) {
             binding.cameraPreview.setProcessOptions(enhancedOptions(mode))
             binding.cameraPreview.requestRender()
@@ -371,6 +366,10 @@ class CameraFragment : Fragment() {
         }
     }
 
+    private fun pickGalleryImage() {
+        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
     private fun loadGalleryImage(uri: android.net.Uri) {
         setSourceLoading(true)
         decodeSource(
@@ -400,17 +399,7 @@ class CameraFragment : Fragment() {
         if (_binding == null) return
         photoProcessing = state.isProcessing
         updateBusyUi()
-        val hasPhoto = state.image != null
-        binding.photoPreview.isVisible = hasPhoto
-        binding.liveControls.isVisible = !hasPhoto
-        binding.captureControl.isVisible = !hasPhoto
-        binding.galleryControl.isVisible = !hasPhoto
-        binding.photoActions.isVisible = hasPhoto
-        binding.alignmentHint.isVisible = !hasPhoto
-        binding.zoomValue.isVisible = !hasPhoto
-        binding.scanFrame.isVisible = !hasPhoto
-        binding.previewModeButton.isVisible = hasPhoto
-        if (hasPhoto) binding.focusIndicator.isVisible = false
+        renderSourceVisibility()
         val image = state.image
         if (image == null) {
             clearDisplayedPhoto()
@@ -433,6 +422,28 @@ class CameraFragment : Fragment() {
             Toast.makeText(requireContext(), R.string.image_process_failed, Toast.LENGTH_SHORT).show()
             photoViewModel.clearError()
         }
+    }
+
+    private fun renderSourceVisibility() {
+        val granted = hasCameraPermission()
+        val hasPhoto = photoViewModel.uiState.value.image != null
+        val showLiveControls = granted && !hasPhoto
+        binding.cameraPermissionGuide.isVisible = !granted && !hasPhoto
+        binding.cameraPreview.isVisible = granted && !viewModel.uiState.value.mode.usesRawCameraStream
+        binding.photoPreview.isVisible = hasPhoto
+        binding.liveControls.isVisible = showLiveControls
+        binding.captureControl.isVisible = showLiveControls
+        binding.galleryControl.isVisible = showLiveControls
+        binding.alignmentHint.isVisible = showLiveControls
+        binding.zoomValue.isVisible = showLiveControls
+        binding.scanFrame.isVisible = showLiveControls
+        binding.photoActions.isVisible = hasPhoto
+        binding.previewModeButton.isVisible = hasPhoto
+        if (!showLiveControls) {
+            binding.focusIndicator.isVisible = false
+            binding.cameraRetryButton.isVisible = false
+        }
+        if (granted) binding.openAppSettingsButton.isVisible = false
     }
 
     private fun setSourceLoading(loading: Boolean) {
@@ -474,14 +485,7 @@ class CameraFragment : Fragment() {
         if (!isResumed || cameraActive || _binding == null) return
         val rawMode = viewModel.uiState.value.mode.usesRawCameraStream
         if ((rawMode && !rawSurfaceReady) || (!rawMode && !enhanceSurfaceReady)) return
-        if (!hasCameraPermission()) {
-            if (!cameraPermissionRequested) {
-                requestCameraPermission()
-            } else {
-                renderCameraPermissionFailure()
-            }
-            return
-        }
+        if (!hasCameraPermission()) return
         val texture = binding.cameraPreview.inputSurfaceTexture()
         val surface = binding.cameraPreview.inputSurface()
         if (surface == null || texture == null) return
@@ -505,6 +509,11 @@ class CameraFragment : Fragment() {
     }
 
     private fun handleCameraPermissionClick() {
+        if (hasCameraPermission()) {
+            renderSourceVisibility()
+            startPreviewIfReady()
+            return
+        }
         when (
             cameraPermissionAction(
                 wasRequested = cameraPermissionRequested,
@@ -512,19 +521,8 @@ class CameraFragment : Fragment() {
             )
         ) {
             CameraPermissionAction.REQUEST -> requestCameraPermission()
-            CameraPermissionAction.OPEN_SETTINGS -> requireContext().openAppSettings()
+            CameraPermissionAction.OPEN_SETTINGS -> binding.openAppSettingsButton.isVisible = true
         }
-    }
-
-    private fun renderCameraPermissionFailure() {
-        val opensSettings = cameraPermissionAction(
-            wasRequested = cameraPermissionRequested,
-            shouldShowRationale = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA),
-        ) == CameraPermissionAction.OPEN_SETTINGS
-        renderCameraFailure(
-            message = getString(R.string.camera_permission_denied),
-            actionText = if (opensSettings) R.string.open_app_settings else R.string.retry_camera,
-        )
     }
 
     private fun updateRawPreviewTransform(preview: TextureView) {
@@ -591,13 +589,9 @@ class CameraFragment : Fragment() {
         }
     }
 
-    private fun renderCameraFailure(
-        message: String,
-        @androidx.annotation.StringRes actionText: Int = R.string.retry_camera,
-    ) {
-        if (_binding == null) return
+    private fun renderCameraFailure(message: String) {
+        if (_binding == null || !hasCameraPermission() || photoViewModel.uiState.value.image != null) return
         binding.alignmentHint.text = message
-        binding.cameraRetryButton.setText(actionText)
         binding.cameraRetryButton.isVisible = true
     }
 
@@ -627,6 +621,14 @@ class CameraFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         if (_binding == null) return
+        if (hasCameraPermission() && cameraPermissionRequested) {
+            cameraPermissionRequested = false
+            requireContext().getSharedPreferences(PERMISSION_PREFERENCES, 0)
+                .edit()
+                .remove(KEY_CAMERA_PERMISSION_REQUESTED)
+                .apply()
+        }
+        renderSourceVisibility()
         binding.cameraPreview.onResume()
         enhanceSurfaceReady = binding.cameraPreview.isInputSurfaceReady
 //        rawSurfaceReady = binding.rawCameraPreview.isAvailable
