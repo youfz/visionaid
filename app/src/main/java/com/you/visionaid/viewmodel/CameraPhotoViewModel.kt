@@ -20,6 +20,7 @@ data class CameraPhotoUiState(
     val image: RgbaImage? = null,
     val isProcessing: Boolean = false,
     val errorMessage: String? = null,
+    val isFrozen: Boolean = false,
 )
 
 /** Retains an unprocessed photo and always derives visual-mode results from that source. */
@@ -33,9 +34,9 @@ class CameraPhotoViewModel(
     private var renderJob: Job? = null
     private var generation = 0L
 
-    fun setSource(image: RgbaImage, mode: ImageEnhanceMode) {
+    fun setSource(image: RgbaImage, mode: ImageEnhanceMode, isFrozen: Boolean = false) {
         source = image.copy(pixels = image.pixels.copyOf())
-        _uiState.value = CameraPhotoUiState(image = source)
+        _uiState.value = CameraPhotoUiState(image = source, isFrozen = isFrozen)
         render(mode)
     }
 
@@ -43,9 +44,11 @@ class CameraPhotoViewModel(
         val currentSource = source ?: return
         renderJob?.cancel()
         val request = ++generation
+        val isFrozen = _uiState.value.isFrozen
         if (mode.usesRawCameraStream) {
             _uiState.value = CameraPhotoUiState(
                 image = currentSource.copy(pixels = currentSource.pixels.copyOf()),
+                isFrozen = isFrozen,
             )
             return
         }
@@ -56,11 +59,12 @@ class CameraPhotoViewModel(
             }
             if (request != generation) return@launch
             _uiState.value = result.fold(
-                onSuccess = { CameraPhotoUiState(image = it) },
+                onSuccess = { CameraPhotoUiState(image = it, isFrozen = isFrozen) },
                 onFailure = {
                     CameraPhotoUiState(
                         image = currentSource.copy(pixels = currentSource.pixels.copyOf()),
                         errorMessage = it.message.orEmpty().ifBlank { "Image processing failed" },
+                        isFrozen = isFrozen,
                     )
                 },
             )

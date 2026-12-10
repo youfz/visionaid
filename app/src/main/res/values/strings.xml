@@ -110,4 +110,8 @@
     <string name="zoom_default">1.0×</string>
     <string name="zoom_format">%1$.1f×</string>
     <string name="focus_point">Focus position</string>
+    <string name="freeze_preview">Freeze</string>
+    <string name="resume_preview">Continue</string>
+    <string name="capture_hold_steady">Hold the phone steady</string>
+    <string name="capture_hold_steady_low_light">Low light. Hold the phone steady.</string>
 </resources>

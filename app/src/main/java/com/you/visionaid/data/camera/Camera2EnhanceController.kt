@@ -13,6 +13,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.TotalCaptureResult
 import android.media.ImageReader
@@ -66,6 +67,21 @@ class Camera2EnhanceController(
     private var previewRequestBuilder: CaptureRequest.Builder? = null
     @Volatile
     private var zoomRatio = MIN_ZOOM_RATIO
+    @Volatile
+    var isLowLight = false
+        private set
+
+    private val previewCaptureCallback = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            result: TotalCaptureResult,
+        ) {
+            if (session !== captureSession) return
+            isLowLight = result.get(CaptureResult.CONTROL_AE_STATE) ==
+                CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
+        }
+    }
 
     sealed interface StillCaptureResult {
         data class Success(val jpegBytes: ByteArray) : StillCaptureResult
@@ -195,7 +211,7 @@ class Camera2EnhanceController(
                         captureSession = session
                         previewRequestBuilder = request
                         try {
-                            session.setRepeatingRequest(request.build(), null, handler)
+                            session.setRepeatingRequest(request.build(), previewCaptureCallback, handler)
                             notify(
                                 State.RUNNING,
                                 "cameraId=${candidate.id} ${candidate.size.width}x${candidate.size.height}",
@@ -276,7 +292,7 @@ class Camera2EnhanceController(
             zoomRatio = zoomRatio.coerceIn(MIN_ZOOM_RATIO, candidate.maxDigitalZoom)
             applyZoom(request, candidate)
             try {
-                session.setRepeatingRequest(request.build(), null, handler)
+                session.setRepeatingRequest(request.build(), previewCaptureCallback, handler)
             } catch (_: CameraAccessException) {
             } catch (_: IllegalStateException) {
             }
@@ -315,7 +331,7 @@ class Camera2EnhanceController(
                 }
                 session.capture(request.build(), null, handler)
                 request.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE)
-                session.setRepeatingRequest(request.build(), null, handler)
+                session.setRepeatingRequest(request.build(), previewCaptureCallback, handler)
             } catch (_: CameraAccessException) {
             } catch (_: IllegalArgumentException) {
             } catch (_: IllegalStateException) {
@@ -525,6 +541,7 @@ class Camera2EnhanceController(
             session.close()
         }
         captureSession = null
+        isLowLight = false
         cameraDevice?.close()
         cameraDevice = null
         previewSurface = null

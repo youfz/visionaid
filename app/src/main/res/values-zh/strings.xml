@@ -107,4 +107,8 @@
     <string name="zoom_default">1.0×</string>
     <string name="zoom_format">%1$.1f×</string>
     <string name="focus_point">对焦位置</string>
+    <string name="freeze_preview">定格</string>
+    <string name="resume_preview">继续</string>
+    <string name="capture_hold_steady">请稳住手机</string>
+    <string name="capture_hold_steady_low_light">光线较暗，请稳住手机</string>
 </resources>

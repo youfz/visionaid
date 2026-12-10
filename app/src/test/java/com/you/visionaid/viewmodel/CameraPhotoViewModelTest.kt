@@ -50,6 +50,25 @@ class CameraPhotoViewModelTest {
     }
 
     @Test
+    fun `frozen frame stays frozen across mode changes until cleared`() = runTest {
+        val enhancer = RecordingEnhancer()
+        val viewModel = CameraPhotoViewModel(enhancer, dispatcherRule.dispatcher)
+
+        viewModel.setSource(image(25), ImageEnhanceMode.BLUE_WHITE, isFrozen = true)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isFrozen)
+
+        viewModel.render(ImageEnhanceMode.YELLOW_BLACK)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isFrozen)
+        assertEquals(listOf(25, 25), enhancer.inputs)
+
+        viewModel.clearPhoto()
+        assertFalse(viewModel.uiState.value.isFrozen)
+        assertNull(viewModel.uiState.value.image)
+    }
+
+    @Test
     fun `processing failure keeps original image and exposes an error`() = runTest {
         val viewModel = CameraPhotoViewModel(
             imageEnhancer = FailingEnhancer(),

@@ -88,6 +88,7 @@ class CameraFragment : Fragment() {
     private var displayedPhoto: Bitmap? = null
     private var displayedPixels: ByteArray? = null
     private var photoBitmapJob: Job? = null
+    private var frozenImageGestures: FrozenImageGestures? = null
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -162,10 +163,12 @@ class CameraFragment : Fragment() {
         )
         configureEnhancePreview()
         configurePreviewGestures()
+        frozenImageGestures = FrozenImageGestures(binding.photoPreview)
 //        configureRawPreview()
         binding.enhanceButton.setOnClickListener { showVisualModePicker() }
         binding.previewModeButton.setOnClickListener { showVisualModePicker() }
-        binding.captureButton.setOnClickListener { capturePhoto() }
+        binding.captureButton.setOnClickListener { capturePhoto(freeze = false) }
+        binding.freezeButton.setOnClickListener { capturePhoto(freeze = true) }
         binding.retakeButton.setOnClickListener { photoViewModel.clearPhoto() }
         binding.galleryButton.setOnClickListener { pickGalleryImage() }
         binding.pickGalleryButton.setOnClickListener { pickGalleryImage() }
@@ -341,20 +344,30 @@ class CameraFragment : Fragment() {
         }
     }
 
-    private fun capturePhoto() {
+    private fun capturePhoto(freeze: Boolean) {
         if (!cameraActive || sourceLoading) {
             Toast.makeText(requireContext(), R.string.capture_failed, Toast.LENGTH_SHORT).show()
             return
         }
         setSourceLoading(true)
-        val displayRotation = binding.root.display?.rotation ?: Surface.ROTATION_0
+        if (!freeze) {
+            val hint = if (cameraController.isLowLight) {
+                R.string.capture_hold_steady_low_light
+            } else {
+                R.string.capture_hold_steady
+            }
+            Toast.makeText(requireContext(), hint, Toast.LENGTH_SHORT).show()
+        }
+        val captureBinding = binding
+        val displayRotation = captureBinding.root.display?.rotation ?: Surface.ROTATION_0
         cameraController.captureStill(displayRotation) { result ->
-            if (_binding == null) return@captureStill
+            if (_binding !== captureBinding) return@captureStill
             when (result) {
                 is Camera2EnhanceController.StillCaptureResult.Success -> {
                     decodeSource(
                         decoder = { imageCodec.decodeJpeg(result.jpegBytes) },
                         errorMessage = R.string.capture_failed,
+                        freeze = freeze,
                     )
                 }
                 is Camera2EnhanceController.StillCaptureResult.Failure -> {
@@ -381,13 +394,14 @@ class CameraFragment : Fragment() {
     private fun decodeSource(
         decoder: () -> com.you.visionaid.domain.RgbaImage,
         @androidx.annotation.StringRes errorMessage: Int,
+        freeze: Boolean = false,
     ) {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { decoder() } }
             if (_binding == null) return@launch
             setSourceLoading(false)
             result.onSuccess {
-                photoViewModel.setSource(it, viewModel.uiState.value.mode)
+                photoViewModel.setSource(it, viewModel.uiState.value.mode, isFrozen = freeze)
             }.onFailure {
                 Log.e(TAG, "Image decode failed", it)
                 Toast.makeText(requireContext(), errorMessage, Toast.LENGTH_SHORT).show()
@@ -398,11 +412,18 @@ class CameraFragment : Fragment() {
     private fun renderPhotoState(state: CameraPhotoUiState) {
         if (_binding == null) return
         photoProcessing = state.isProcessing
+        frozenImageGestures?.setEnabled(state.isFrozen)
+        if (state.isFrozen && cameraActive) {
+            cameraActive = false
+            cameraController.stop()
+        }
         updateBusyUi()
         renderSourceVisibility()
+        binding.retakeButton.setText(if (state.isFrozen) R.string.resume_preview else R.string.retake)
         val image = state.image
         if (image == null) {
             clearDisplayedPhoto()
+            startPreviewIfReady()
         } else if (displayedPixels !== image.pixels) {
             displayedPixels = image.pixels
             photoBitmapJob?.cancel()
@@ -413,6 +434,7 @@ class CameraFragment : Fragment() {
                     return@launch
                 }
                 binding.photoPreview.setImageBitmap(bitmap)
+                frozenImageGestures?.updateMatrix()
                 displayedPhoto?.recycle()
                 displayedPhoto = bitmap
             }
@@ -426,13 +448,16 @@ class CameraFragment : Fragment() {
 
     private fun renderSourceVisibility() {
         val granted = hasCameraPermission()
-        val hasPhoto = photoViewModel.uiState.value.image != null
+        val photoState = photoViewModel.uiState.value
+        val hasPhoto = photoState.image != null
         val showLiveControls = granted && !hasPhoto
         binding.cameraPermissionGuide.isVisible = !granted && !hasPhoto
-        binding.cameraPreview.isVisible = granted && !viewModel.uiState.value.mode.usesRawCameraStream
+        binding.cameraPreview.isVisible = granted && !photoState.isFrozen &&
+            !viewModel.uiState.value.mode.usesRawCameraStream
         binding.photoPreview.isVisible = hasPhoto
         binding.liveControls.isVisible = showLiveControls
         binding.captureControl.isVisible = showLiveControls
+        binding.freezeButton.isVisible = showLiveControls
         binding.galleryControl.isVisible = showLiveControls
         binding.alignmentHint.isVisible = showLiveControls
         binding.zoomValue.isVisible = showLiveControls
@@ -456,10 +481,11 @@ class CameraFragment : Fragment() {
         val busy = ocrRecognizing || sourceLoading || photoProcessing
         binding.recognizingProgress.isVisible = busy
         binding.captureButton.isEnabled = !busy
+        binding.freezeButton.isEnabled = !busy
         binding.galleryButton.isEnabled = !busy
         binding.enhanceButton.isEnabled = !busy
         binding.previewModeButton.isEnabled = !busy
-        binding.retakeButton.isEnabled = !busy
+        binding.retakeButton.isEnabled = !busy || photoViewModel.uiState.value.isFrozen
         binding.recognizeTextButton.isEnabled = !busy
     }
 
@@ -483,6 +509,7 @@ class CameraFragment : Fragment() {
 
     private fun startPreviewIfReady() {
         if (!isResumed || cameraActive || _binding == null) return
+        if (photoViewModel.uiState.value.isFrozen) return
         val rawMode = viewModel.uiState.value.mode.usesRawCameraStream
         if ((rawMode && !rawSurfaceReady) || (!rawMode && !enhanceSurfaceReady)) return
         if (!hasCameraPermission()) return
@@ -660,6 +687,7 @@ class CameraFragment : Fragment() {
         enhanceSurfaceReady = false
         rawSurfaceReady = false
         cameraActive = false
+        frozenImageGestures = null
         _binding = null
         super.onDestroyView()
     }
